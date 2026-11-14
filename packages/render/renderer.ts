@@ -89,6 +89,9 @@ export class SceneRenderer {
     {
       url: string;
       signal?: AbortSignal;
+      trackId: string;
+      sourceTime: number;
+      timelineTime: number;
       reader: Awaited<ReturnType<typeof sharedMediaEngine.createVideoReader>>;
     }
   >();
@@ -113,12 +116,13 @@ export class SceneRenderer {
       htmlFrameUrl?: string;
       /** Exact native RGBA preparation; foreground composition stays ordered. */
       textWorkers?: boolean;
+      force2D?: boolean;
     } = {}
   ) {
     this.html = new HtmlFrameClient(options.htmlFrameUrl);
-    this.textWorkers = options.textWorkers === true;
+    this.textWorkers = options.textWorkers === true && !options.force2D;
     this.ready = (async () => {
-      this.gpu = await createGpuCompositor(canvas, options);
+      this.gpu = options.force2D ? null : await createGpuCompositor(canvas, options);
       if (this.disposed) {
         this.gpu?.dispose();
         throw new Error('渲染器已关闭');
@@ -450,11 +454,6 @@ export class SceneRenderer {
         text.player?.dispose();
         this.text.delete(id);
       }
-    for (const [id, entry] of this.readers)
-      if (!activeIds.has(id)) {
-        await entry.reader.close();
-        this.readers.delete(id);
-      }
     // Decode/render inputs before beginning the GPU command buffer. A single
     // frame owns its borrowed image bitmaps until all drawing has finished.
     const owned: Array<{ close: () => void }> = [];
@@ -462,6 +461,33 @@ export class SceneRenderer {
     for (const entry of plan.layers)
       for (const layer of entry.kind === 'layer' ? [entry.layer] : [entry.from, entry.to])
         sources.set(layer.item.id, layer);
+    // A split changes the item ID, not the source's decode position. Hand an
+    // inactive cursor to the next item before releasing it. Active transition
+    // endpoints and overlapping copies keep their own independent cursors.
+    for (const layer of sources.values()) {
+      if (layer.asset?.kind !== 'video' || this.readers.has(layer.item.id)) continue;
+      const url = this.mediaUrl(layer.asset.id);
+      const candidate = [...this.readers].find(
+        ([id, entry]) =>
+          !activeIds.has(id) &&
+          entry.url === url &&
+          !entry.signal?.aborted &&
+          entry.trackId === layer.track.id &&
+          time >= entry.timelineTime &&
+          layer.sourceTime >= entry.sourceTime &&
+          // Match the media reader's bounded forward-decode window (2 seconds).
+          layer.sourceTime - entry.sourceTime <= 240000
+      );
+      if (candidate) {
+        this.readers.delete(candidate[0]);
+        this.readers.set(layer.item.id, candidate[1]);
+      }
+    }
+    for (const [id, entry] of this.readers)
+      if (!activeIds.has(id)) {
+        await entry.reader.close();
+        this.readers.delete(id);
+      }
     const sourceKeys = new Map(
       [...sources.values()].map((layer) => [
         layer.item.id,
@@ -492,7 +518,12 @@ export class SceneRenderer {
           flight = (async () => {
             let data: any;
             if (layer.item.clip.pagx)
-              data = await this.pagx.frame(layer.item.id, layer.item.clip.pagx, layer.sourceTime, signal);
+              data = await this.pagx.frame(
+                layer.item.id,
+                layer.item.clip.pagx,
+                layer.sourceTime,
+                signal
+              );
             else if (layer.item.clip.html)
               data = await this.html.frame(
                 layer.item.id,
@@ -525,6 +556,9 @@ export class SceneRenderer {
                   entry = {
                     url,
                     signal,
+                    trackId: layer.track.id,
+                    sourceTime: layer.sourceTime,
+                    timelineTime: time,
                     reader: await sharedMediaEngine.createVideoReader(url, { signal })
                   };
                   if (this.disposed) {
@@ -534,6 +568,9 @@ export class SceneRenderer {
                   this.readers.set(layer.item.id, entry);
                 }
                 data = await entry.reader.frameAt(Math.max(0, layer.sourceTime / 120000));
+                entry.trackId = layer.track.id;
+                entry.sourceTime = layer.sourceTime;
+                entry.timelineTime = time;
               }
             } else throw new Error('找不到素材：' + layer.item.clip.assetId);
             owned.push(data);
@@ -547,8 +584,14 @@ export class SceneRenderer {
       const geometry = layerGeometry(
         project,
         layer.visual,
-        layer.item.clip.pagx?.width || layer.item.clip.html?.width || layer.asset?.width || data.width,
-        layer.item.clip.pagx?.height || layer.item.clip.html?.height || layer.asset?.height || data.height,
+        layer.item.clip.pagx?.width ||
+          layer.item.clip.html?.width ||
+          layer.asset?.width ||
+          data.width,
+        layer.item.clip.pagx?.height ||
+          layer.item.clip.html?.height ||
+          layer.asset?.height ||
+          data.height,
         width,
         height,
         !!layer.item.clip.text
@@ -619,7 +662,9 @@ export class SceneRenderer {
       };
       const uploadIdentity =
         cached?.uploadIdentity ||
-        ((layer.item.clip.html || layer.item.clip.pagx) ? renderIdentity(data.identity) : data.identity) ||
+        (layer.item.clip.html || layer.item.clip.pagx
+          ? renderIdentity(data.identity)
+          : data.identity) ||
         JSON.stringify([
           layer.asset.sourceIdentity || this.mediaUrl(layer.asset.id),
           layer.asset.kind === 'image' ? 'static' : data.timestamp,

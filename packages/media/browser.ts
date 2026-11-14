@@ -77,6 +77,7 @@ export class MediaEngine {
   private disposed = false;
   private readonly sourceVersions = new Map<string, number>();
   private identityEpoch = 0;
+  private bitmapSurface?: { canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D };
 
   /** Call when a source binding changes; callers should also version authorized URLs. */
   invalidate(url?: string) {
@@ -209,9 +210,18 @@ export class MediaEngine {
     const width = Math.max(1, Math.round(sample.displayWidth * scale));
     const height = Math.max(1, Math.round(sample.displayHeight * scale));
     if (width * height > 32 * 1024 * 1024) throw new Error('素材帧尺寸超出浏览器媒体预算。');
-    const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d', { alpha: true });
-    if (!context) throw new Error('当前浏览器不支持离屏图像绘制。');
+    // Drawing and transferring are synchronous; independent readers can share
+    // one scratch surface while every returned bitmap owns immutable pixels.
+    if (!this.bitmapSurface) {
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d', { alpha: true });
+      if (!context) throw new Error('当前浏览器不支持离屏图像绘制。');
+      this.bitmapSurface = { canvas, context };
+    }
+    const { canvas, context } = this.bitmapSurface;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context.clearRect(0, 0, width, height);
     sample.draw(context, 0, 0, width, height);
     return new BitmapEntry(canvas.transferToImageBitmap(), sample.timestamp - origin, sample.duration);
   }
@@ -605,6 +615,10 @@ export class MediaEngine {
     if (this.disposed) return;
     this.disposed = true; this.jobs.dispose(); this.audioJobs.dispose(); this.thumbnailJobs.dispose(); this.waveformJobs.dispose();
     this.frames.clear(); this.pcm.clear(); this.peaks.clear(); this.index.clear();
+    if (this.bitmapSurface) {
+      this.bitmapSurface.canvas.width = this.bitmapSurface.canvas.height = 1;
+      this.bitmapSurface = undefined;
+    }
     for (const entry of this.sources.values()) { entry.retired = true; entry.input.dispose(); }
     this.sources.clear();
   }

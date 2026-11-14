@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { createProject, addAsset, addText, ticks } from '../packages/core/project.mjs';
+import { createProject, addAsset, addText, splitItem, ticks } from '../packages/core/project.mjs';
 
 const bundled = await build({
   entryPoints: ['packages/render/renderer.ts'],
@@ -10,6 +10,7 @@ const bundled = await build({
   format: 'esm',
   write: false,
   logLevel: 'silent',
+  define: { 'import.meta.env.MODE': '"test"', 'import.meta.env.BASE_URL': '"/"' },
   plugins: [
     {
       name: 'source-lifecycle-fixtures',
@@ -34,7 +35,10 @@ const bundled = await build({
                    }`
                 : path === './gpu.mjs'
                   ? `export const createGpuCompositor=async()=>null;`
-                  : `export const sharedMediaEngine={image:(...args)=>globalThis.__renderSources.media.image(...args)};`
+                  : `export const sharedMediaEngine={
+                      image:(...args)=>globalThis.__renderSources.media.image(...args),
+                      createVideoReader:(...args)=>globalThis.__renderSources.media.createVideoReader(...args)
+                    };`
         }));
       }
     }
@@ -149,6 +153,126 @@ function lease(id) {
     }
   };
   return frame;
+}
+
+function splitVideo(t) {
+  const readers = [],
+    frames = [];
+  const { scene } = setup(t, {
+    media: {
+      async createVideoReader(url, { signal }) {
+        const entry = { url, times: [], closes: 0 };
+        readers.push(entry);
+        return {
+          async frameAt(time) {
+            signal?.throwIfAborted();
+            entry.times.push(time);
+            const value = lease(`${url}:${time}`);
+            value.timestamp = time;
+            frames.push(value);
+            return value;
+          },
+          async close() {
+            entry.closes++;
+          }
+        };
+      }
+    }
+  });
+  const project = createProject();
+  const asset = {
+    id: 'video',
+    name: 'Video',
+    path: '/video.mp4',
+    kind: 'video',
+    duration: ticks(4),
+    width: 320,
+    height: 180,
+    size: 1,
+    hasAudio: false
+  };
+  const left = addAsset(project, asset),
+    right = splitItem(project, left.id, ticks(1));
+  return { scene, project, asset, left, right, readers, frames };
+}
+
+test('continuous split video keeps one decoder and exact source times across item IDs', async (t) => {
+  const { scene, project, right, readers, frames } = splitVideo(t);
+  splitItem(project, right.id, ticks(2.3));
+  for (const time of [0, 0.967, 1, 1.033, 2.267, 2.3, 2.333]) {
+    const result = await scene.render(project, ticks(time), 640, 360);
+    assert.equal(result.media[0].decodedTimestamp, time);
+  }
+  assert.equal(readers.length, 1, 'splitting must not restart the video decoder');
+  assert.equal(readers[0].closes, 0);
+  assert.deepEqual(readers[0].times, [0, 0.967, 1, 1.033, 2.267, 2.3, 2.333]);
+  assert.ok(frames.every((frame) => frame.closed === 1));
+  await scene.render(project, ticks(4), 640, 360);
+  assert.equal(readers[0].closes, 1, 'inactive readers still release immediately');
+});
+
+test('a split never steals an overlapping copy of the same source', async (t) => {
+  const { scene, project, asset, readers } = splitVideo(t);
+  addAsset(project, asset, { start: ticks(0.5) });
+  for (const time of [0, 0.6, 1.1]) await scene.render(project, ticks(time), 640, 360);
+  assert.equal(readers.length, 2);
+  assert.deepEqual(readers[0].times, [0, 0.6, 1.1]);
+  assert.deepEqual(readers[1].times, [0.1, 0.6]);
+  assert.ok(readers.every((reader) => reader.closes === 0));
+});
+
+test('active transition endpoints keep independent decode cursors', async (t) => {
+  const { scene, project, left, right, readers } = splitVideo(t);
+  right.clip.source.begin = ticks(2);
+  project.timeline.transitions = [
+    {
+      id: 'transition',
+      fromItemId: left.id,
+      toItemId: right.id,
+      templateId: 'dissolve',
+      duration: ticks(0.4),
+      parameters: {}
+    }
+  ];
+  await scene.render(project, ticks(0.7), 640, 360);
+  // The fixture's 2D compositor rejects transitions after preparing both inputs.
+  await assert.rejects(scene.render(project, ticks(0.9), 640, 360), /WebGPU/);
+  assert.equal(readers.length, 2);
+  assert.deepEqual(readers[0].times, [0.7, 0.9]);
+  assert.deepEqual(readers[1].times, [232000 / 120000]);
+  await scene.render(project, ticks(1.3), 640, 360);
+  assert.equal(readers.length, 2);
+  assert.equal(readers[0].closes, 1);
+  assert.deepEqual(readers[1].times, [232000 / 120000, 2.2]);
+});
+
+for (const scenario of ['abort', 'url-change', 'backwards', 'source-jump', 'track-change']) {
+  test(`split cursor handoff rejects ${scenario}`, async (t) => {
+    const { scene, project, left, right, readers } = splitVideo(t);
+    const controller = new AbortController();
+    await scene.render(
+      project,
+      ticks(scenario === 'backwards' ? 1.1 : 0.9),
+      640,
+      360,
+      controller.signal
+    );
+    if (scenario === 'abort') controller.abort();
+    if (scenario === 'url-change') scene.mediaUrl = () => 'replacement.mp4';
+    if (scenario === 'source-jump') right.clip.source.begin = ticks(3.5);
+    if (scenario === 'track-change') {
+      const track = project.timeline.tracks.find((track) => track.items.includes(left));
+      track.items = [left];
+      project.timeline.tracks.push({ ...track, id: 'other-track', items: [right] });
+    }
+    const result = await scene.render(project, ticks(scenario === 'backwards' ? 0.9 : 1), 640, 360);
+    assert.equal(readers.length, 2);
+    assert.equal(readers[0].closes, 1);
+    assert.equal(
+      result.media[0].decodedTimestamp,
+      scenario === 'source-jump' ? 3.5 : scenario === 'backwards' ? 0.9 : 1
+    );
+  });
 }
 
 test('Adaptive text extent changes reuse native document/fonts and refresh output bounds', async (t) => {

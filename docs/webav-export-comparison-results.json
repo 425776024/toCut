@@ -1,0 +1,1697 @@
+{
+  "date": "2026-11-14",
+  "machine": {
+    "cpu": "Apple M4 Pro",
+    "os": "macOS 27.0 (26A428)",
+    "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36"
+  },
+  "versions": {
+    "ffclip": "local 0.2.14 working source including split-reader fix",
+    "mediabunny": "1.61.0",
+    "webav": "@webav/av-cliper 1.2.8",
+    "webavSource": "https://github.com/WebAV-Tech/WebAV",
+    "npmLockFile": ".local/qa/webav-compare/deps/package-lock.json"
+  },
+  "inputs": {
+    "original": {
+      "path": ".local/qa/split-feedback/long-gop.mp4",
+      "sha256": "9ee906f4c91326ebda84e5e9a6c3b44cbe49d27b143a2be405ce983074faa08b",
+      "fps": 30,
+      "bFrames": 3
+    },
+    "matchedControl": {
+      "path": ".local/qa/webav-compare/control-25-no-b.mp4",
+      "sha256": "0c78ec6bf43c62ffbc59e563e58e7bb2eaccc61e2cb1e8c09a7cccee2dc677c3",
+      "seconds": 8,
+      "width": 1920,
+      "height": 1080,
+      "fps": 25,
+      "bFrames": 0,
+      "preparation": "ffmpeg -i original -vf fps=25 -c:v libx264 -preset fast -crf 18 -bf 0 -g 200 -keyint_min 200 -sc_threshold 0 -c:a copy -movflags +faststart control-25-no-b.mp4"
+    }
+  },
+  "matching": {
+    "video": {
+      "codec": "avc1.640028",
+      "width": 1920,
+      "height": 1080,
+      "framerate": 25,
+      "bitrate": 7257600,
+      "bitrateMode": "variable",
+      "latencyMode": "quality",
+      "hardwareAcceleration": "no-preference",
+      "alpha": "discard",
+      "keyFrameIntervalSeconds": 2
+    },
+    "audio": {
+      "codec": "mp4a.40.2",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrate": 192000,
+      "bitrateMode": "variable"
+    },
+    "allActualEncoderConfigsValidated": true,
+    "allExportedFrameCountsValidated": true,
+    "parameterAdapter": "WebAV 1.2.8 hardcodes a 3-second GOP and 128 kbps AAC; the test bundle parameterizes GOP before its encoder routing and normalizes native encoder config. No decoder/compositor changes in the primary comparison. Native encoders remain one for ffclip and two for WebAV."
+  },
+  "method": {
+    "primaryOrderPerScene": [
+      "ffclip",
+      "webav",
+      "webav",
+      "ffclip",
+      "webav",
+      "ffclip",
+      "ffclip",
+      "webav"
+    ],
+    "primaryRuns": 16,
+    "freshDedicatedWorkerPerRun": true,
+    "sameBrowserPerMatrix": true,
+    "includes": [
+      "source parsing/preparation",
+      "ffclip AAC calibration",
+      "renderer/encoder initialization",
+      "all render/encode/mux work",
+      "complete in-memory MP4 Blob"
+    ],
+    "excludes": [
+      "module loading/compilation before worker ready",
+      "common HTTP fixture load before the run",
+      "disk save after timing"
+    ],
+    "primaryWholeAndSplitQualityNearEqual": true,
+    "strictPixelEqualityConfirmedBySingleEncoderWebavDiagnostic": true,
+    "instrumentation": "Promise wall-time measurements include async waits; nested/parallel stage counters must not be added. The first-submit/last-output decomposition is disjoint."
+  },
+  "results": [
+    {
+      "scene": "one-continuous-piece",
+      "ffclip": {
+        "repeats": 4,
+        "medianMs": 1136.6500000357628,
+        "minMs": 1127.7000000476837,
+        "maxMs": 1243.2000000476837,
+        "stageMedianMs": {
+          "AudioEncoderFlush": 5.349999964237213,
+          "ffclipAudioEncodeAndWrite": 11.250000178813934,
+          "ffclipReaderOpen": 0.2999999523162842,
+          "ffclipBitmap": 30.49999898672104,
+          "ffclipDecodeAndBitmap": 79.44999992847443,
+          "ffclipGpuUpload": 5.400000035762787,
+          "ffclipGpuSubmitAndWait": 785.7500003576279,
+          "ffclipRender": 905.9500003457069,
+          "videoEncodeCall": 1.3999997973442078,
+          "ffclipEncoderBackpressure": 139.39999973773956,
+          "ffclipAudioClose": 1.899999976158142,
+          "ffclipSinkWrite": 1.0499999523162842,
+          "VideoEncoderFlush": 30.299999952316284,
+          "ffclipFinalize": 60.14999997615814
+        }
+      },
+      "webav": {
+        "repeats": 4,
+        "medianMs": 941.6000000238419,
+        "minMs": 938.7999999523163,
+        "maxMs": 957.5,
+        "stageMedianMs": {
+          "webavTickDecode": 209.39999997615814,
+          "webavSpriteRender": 225.60000026226044,
+          "videoEncodeCall": 1.050000011920929,
+          "AudioEncoderFlush": 3.900000035762787,
+          "VideoEncoderFlush": 255.19999998807907
+        }
+      },
+      "ffclipExtraPercent": 20.714740867351544
+    },
+    {
+      "scene": "five-continuous-pieces",
+      "ffclip": {
+        "repeats": 4,
+        "medianMs": 1133.3000000715256,
+        "minMs": 1124.1000000238419,
+        "maxMs": 1150.5,
+        "stageMedianMs": {
+          "AudioEncoderFlush": 5.849999904632568,
+          "ffclipReaderOpen": 0.34999996423721313,
+          "ffclipAudioEncodeAndWrite": 13.25,
+          "ffclipBitmap": 33.24999988079071,
+          "ffclipDecodeAndBitmap": 86.34999984502792,
+          "ffclipGpuUpload": 5.950000047683716,
+          "ffclipGpuSubmitAndWait": 675.3000000715256,
+          "ffclipRender": 807.5999997258186,
+          "videoEncodeCall": 1.4000000357627869,
+          "ffclipEncoderBackpressure": 239.150000333786,
+          "ffclipAudioClose": 2.100000023841858,
+          "ffclipSinkWrite": 1.2000001668930054,
+          "VideoEncoderFlush": 31.200000047683716,
+          "ffclipFinalize": 62.60000002384186
+        }
+      },
+      "webav": {
+        "repeats": 4,
+        "medianMs": 946.2500000596046,
+        "minMs": 942.6000000238419,
+        "maxMs": 946.7999999523163,
+        "stageMedianMs": {
+          "webavTickDecode": 546.3000000119209,
+          "webavSpriteRender": 563.6000002622604,
+          "videoEncodeCall": 1.2500000596046448,
+          "AudioEncoderFlush": 4.5,
+          "VideoEncoderFlush": 247.9000000357628
+        }
+      },
+      "ffclipExtraPercent": 19.767503302524545
+    }
+  ],
+  "splitPhaseArithmeticMeans": {
+    "ffclip": {
+      "beforeFirstVideoSubmissionMs": 99.70000004768372,
+      "firstSubmissionToLastOutputMs": 1004.4249999821186,
+      "afterLastOutputMs": 31.17500001192093,
+      "wallMs": 1135.3000000417233
+    },
+    "webav": {
+      "beforeFirstVideoSubmissionMs": 44.025000005960464,
+      "firstSubmissionToLastOutputMs": 899.2000000178814,
+      "afterLastOutputMs": 2.25,
+      "wallMs": 945.4750000238419
+    },
+    "difference": {
+      "beforeFirstVideoSubmissionMs": 55.67500004172325,
+      "firstSubmissionToLastOutputMs": 105.22499996423721,
+      "afterLastOutputMs": 28.92500001192093,
+      "wallMs": 189.8250000178814
+    }
+  },
+  "quality": {
+    "ffclipVsWebav": {
+      "ssim": 0.997811,
+      "psnr": 47.905223
+    },
+    "ffclipVsInput": {
+      "ssim": 0.987975,
+      "psnr": 34.451599
+    },
+    "webavVsInput": {
+      "ssim": 0.987906,
+      "psnr": 34.444098
+    }
+  },
+  "temporalMatch": {
+    "frames": 200,
+    "allOffsetsZero": true,
+    "comparisonExtent": [
+      192,
+      108
+    ],
+    "meanAbsoluteRgbDifference": 0.08228789269924164
+  },
+  "validation": {
+    "exportFilesChecked": 36,
+    "framesPerControlFile": 200,
+    "allFfclipDiagnosticVideoPixelsExact": true,
+    "allFfclipDiagnosticAudioExact": true,
+    "singleEncoderWebavVideoPixelsMatchFfclip": true,
+    "audioEquivalent": false,
+    "audioNote": "WebAV AAC track duration is 8.021333 s versus ffclip 8.000000 s; decoded PCM hashes differ. Do not claim sample-exact audio alignment equivalence."
+  },
+  "diagnostics": {
+    "control-queue-diagnostic-25": [
+      {
+        "name": "control-queue-diagnostic-25-0-ffclip-split-normal",
+        "wallMs": 1303.5,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 8.299999952316284,
+            "count": 2,
+            "maxMs": 6.299999952316284
+          },
+          "ffclipReaderOpen": {
+            "ms": 61.800000071525574,
+            "count": 1,
+            "maxMs": 61.800000071525574
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 47.200000405311584,
+            "count": 94,
+            "maxMs": 21.399999976158142
+          },
+          "ffclipBitmap": {
+            "ms": 32.49999988079071,
+            "count": 200,
+            "maxMs": 0.8999999761581421
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 104.49999940395355,
+            "count": 200,
+            "maxMs": 54.300000071525574
+          },
+          "ffclipGpuUpload": {
+            "ms": 7.200000524520874,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 826.2999991178513,
+            "count": 200,
+            "maxMs": 54.5
+          },
+          "ffclipRender": {
+            "ms": 1032.5999995470047,
+            "count": 200,
+            "maxMs": 136.29999995231628
+          },
+          "videoEncodeCall": {
+            "ms": 2.099999785423279,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 125.10000038146973,
+            "count": 200,
+            "maxMs": 15.5
+          },
+          "ffclipAudioClose": {
+            "ms": 2,
+            "count": 1,
+            "maxMs": 2
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.3000000715255737,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.5,
+            "count": 1,
+            "maxMs": 31.5
+          },
+          "ffclipFinalize": {
+            "ms": 60.200000047683716,
+            "count": 1,
+            "maxMs": 60.200000047683716
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-1-ffclip-split-canvas2d",
+        "wallMs": 1104.3000000715256,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.900000095367432,
+            "count": 2,
+            "maxMs": 3.600000023841858
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.200000047683716,
+            "count": 1,
+            "maxMs": 7.200000047683716
+          },
+          "ffclipBitmap": {
+            "ms": 34.199999928474426,
+            "count": 200,
+            "maxMs": 0.7000000476837158
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 58.49999964237213,
+            "count": 200,
+            "maxMs": 10.699999928474426
+          },
+          "ffclipRender": {
+            "ms": 88.10000002384186,
+            "count": 200,
+            "maxMs": 22
+          },
+          "videoEncodeCall": {
+            "ms": 0.40000009536743164,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 921.1999998092651,
+            "count": 200,
+            "maxMs": 34.800000071525574
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 11.799999594688416,
+            "count": 94,
+            "maxMs": 1.600000023841858
+          },
+          "ffclipAudioClose": {
+            "ms": 2.5,
+            "count": 1,
+            "maxMs": 2.5
+          },
+          "ffclipSinkWrite": {
+            "ms": 0.9000000953674316,
+            "count": 8,
+            "maxMs": 0.30000007152557373
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.100000023841858,
+            "count": 1,
+            "maxMs": 31.100000023841858
+          },
+          "ffclipFinalize": {
+            "ms": 63.199999928474426,
+            "count": 1,
+            "maxMs": 63.199999928474426
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-2-ffclip-split-canvas2d-q32",
+        "wallMs": 1127.4000000953674,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.399999976158142,
+            "count": 2,
+            "maxMs": 3.299999952316284
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.299999952316284,
+            "count": 1,
+            "maxMs": 7.299999952316284
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 47.69999969005585,
+            "count": 94,
+            "maxMs": 26.700000047683716
+          },
+          "ffclipBitmap": {
+            "ms": 37.50000023841858,
+            "count": 200,
+            "maxMs": 1.5999999046325684
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 108.89999973773956,
+            "count": 200,
+            "maxMs": 45.5
+          },
+          "ffclipRender": {
+            "ms": 136.8999992609024,
+            "count": 200,
+            "maxMs": 56.10000002384186
+          },
+          "videoEncodeCall": {
+            "ms": 1.8000001907348633,
+            "count": 200,
+            "maxMs": 1.2000000476837158
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 771.800000667572,
+            "count": 200,
+            "maxMs": 31.700000047683716
+          },
+          "ffclipAudioClose": {
+            "ms": 2.100000023841858,
+            "count": 1,
+            "maxMs": 2.100000023841858
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.1999999284744263,
+            "count": 8,
+            "maxMs": 0.2999999523162842
+          },
+          "VideoEncoderFlush": {
+            "ms": 153.19999992847443,
+            "count": 1,
+            "maxMs": 153.19999992847443
+          },
+          "ffclipFinalize": {
+            "ms": 182.39999997615814,
+            "count": 1,
+            "maxMs": 182.39999997615814
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 33,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-3-ffclip-split-normal-q32",
+        "wallMs": 1145.2999999523163,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.299999952316284,
+            "count": 2,
+            "maxMs": 3.299999952316284
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.30000007152557373,
+            "count": 1,
+            "maxMs": 0.30000007152557373
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 13.300000429153442,
+            "count": 94,
+            "maxMs": 2.700000047683716
+          },
+          "ffclipBitmap": {
+            "ms": 30.600000739097595,
+            "count": 200,
+            "maxMs": 0.6999999284744263
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 82.20000040531158,
+            "count": 200,
+            "maxMs": 35.60000002384186
+          },
+          "ffclipGpuUpload": {
+            "ms": 6.199999928474426,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 788.8000003099442,
+            "count": 200,
+            "maxMs": 35.5
+          },
+          "ffclipRender": {
+            "ms": 916.0000002384186,
+            "count": 200,
+            "maxMs": 60.300000071525574
+          },
+          "videoEncodeCall": {
+            "ms": 1.2000000476837158,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 29.09999978542328,
+            "count": 200,
+            "maxMs": 15.299999952316284
+          },
+          "ffclipAudioClose": {
+            "ms": 2.100000023841858,
+            "count": 1,
+            "maxMs": 2.100000023841858
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.299999713897705,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 143.69999992847443,
+            "count": 1,
+            "maxMs": 143.69999992847443
+          },
+          "ffclipFinalize": {
+            "ms": 171.89999997615814,
+            "count": 1,
+            "maxMs": 171.89999997615814
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 31,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-4-ffclip-split-normal-q32",
+        "wallMs": 1139.6000000238419,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.5,
+            "count": 2,
+            "maxMs": 3.5
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.30000007152557373,
+            "count": 1,
+            "maxMs": 0.30000007152557373
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 11.800000071525574,
+            "count": 94,
+            "maxMs": 2.899999976158142
+          },
+          "ffclipBitmap": {
+            "ms": 30.799999952316284,
+            "count": 200,
+            "maxMs": 1
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 79.59999942779541,
+            "count": 200,
+            "maxMs": 33.799999952316284
+          },
+          "ffclipGpuUpload": {
+            "ms": 4.899999380111694,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 732.6000000238419,
+            "count": 200,
+            "maxMs": 30.799999952316284
+          },
+          "ffclipRender": {
+            "ms": 855.099999666214,
+            "count": 200,
+            "maxMs": 58
+          },
+          "videoEncodeCall": {
+            "ms": 2.099999785423279,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 73.90000033378601,
+            "count": 200,
+            "maxMs": 15.799999952316284
+          },
+          "ffclipAudioClose": {
+            "ms": 2.200000047683716,
+            "count": 1,
+            "maxMs": 2.200000047683716
+          },
+          "ffclipSinkWrite": {
+            "ms": 1,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 149.89999997615814,
+            "count": 1,
+            "maxMs": 149.89999997615814
+          },
+          "ffclipFinalize": {
+            "ms": 182,
+            "count": 1,
+            "maxMs": 182
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 32,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-5-ffclip-split-canvas2d-q32",
+        "wallMs": 1089.7000000476837,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 6.199999928474426,
+            "count": 2,
+            "maxMs": 3.899999976158142
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.5,
+            "count": 1,
+            "maxMs": 7.5
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 34.800000071525574,
+            "count": 94,
+            "maxMs": 16.600000023841858
+          },
+          "ffclipBitmap": {
+            "ms": 31.800000071525574,
+            "count": 200,
+            "maxMs": 0.6000000238418579
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 88.40000009536743,
+            "count": 200,
+            "maxMs": 35.800000071525574
+          },
+          "ffclipRender": {
+            "ms": 113.40000021457672,
+            "count": 200,
+            "maxMs": 46
+          },
+          "videoEncodeCall": {
+            "ms": 0.3999999761581421,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 765.4999996423721,
+            "count": 200,
+            "maxMs": 25.199999928474426
+          },
+          "ffclipAudioClose": {
+            "ms": 2.5,
+            "count": 1,
+            "maxMs": 2.5
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.200000286102295,
+            "count": 8,
+            "maxMs": 0.30000007152557373
+          },
+          "VideoEncoderFlush": {
+            "ms": 149,
+            "count": 1,
+            "maxMs": 149
+          },
+          "ffclipFinalize": {
+            "ms": 177.60000002384186,
+            "count": 1,
+            "maxMs": 177.60000002384186
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 32,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-6-ffclip-split-canvas2d",
+        "wallMs": 1094.0999999046326,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.300000071525574,
+            "count": 2,
+            "maxMs": 3.200000047683716
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.799999952316284,
+            "count": 1,
+            "maxMs": 7.799999952316284
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 33.00000011920929,
+            "count": 94,
+            "maxMs": 16.299999952316284
+          },
+          "ffclipBitmap": {
+            "ms": 31.9000004529953,
+            "count": 200,
+            "maxMs": 0.7999999523162842
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 79.69999957084656,
+            "count": 200,
+            "maxMs": 35.299999952316284
+          },
+          "ffclipRender": {
+            "ms": 106.19999969005585,
+            "count": 200,
+            "maxMs": 45.700000047683716
+          },
+          "videoEncodeCall": {
+            "ms": 0.5999999046325684,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 897.4000004529953,
+            "count": 200,
+            "maxMs": 24.59999990463257
+          },
+          "ffclipAudioClose": {
+            "ms": 2.3000000715255737,
+            "count": 1,
+            "maxMs": 2.3000000715255737
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.2999999523162842,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.200000047683716,
+            "count": 1,
+            "maxMs": 31.200000047683716
+          },
+          "ffclipFinalize": {
+            "ms": 59,
+            "count": 1,
+            "maxMs": 59
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-queue-diagnostic-25-7-ffclip-split-normal",
+        "wallMs": 1136.5,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 4.799999952316284,
+            "count": 2,
+            "maxMs": 3
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.2999999523162842,
+            "count": 1,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 11.399999737739563,
+            "count": 94,
+            "maxMs": 2.5
+          },
+          "ffclipBitmap": {
+            "ms": 28.700001001358032,
+            "count": 200,
+            "maxMs": 0.9000000953674316
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 77.70000040531158,
+            "count": 200,
+            "maxMs": 32.799999952316284
+          },
+          "ffclipGpuUpload": {
+            "ms": 4.500000357627869,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 774.2999991178513,
+            "count": 200,
+            "maxMs": 31.300000071525574
+          },
+          "ffclipRender": {
+            "ms": 897.8999998569489,
+            "count": 200,
+            "maxMs": 57
+          },
+          "videoEncodeCall": {
+            "ms": 1.399999976158142,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 147.5,
+            "count": 200,
+            "maxMs": 15.100000023841858
+          },
+          "ffclipAudioClose": {
+            "ms": 1.899999976158142,
+            "count": 1,
+            "maxMs": 1.899999976158142
+          },
+          "ffclipSinkWrite": {
+            "ms": 1,
+            "count": 8,
+            "maxMs": 0.2999999523162842
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.100000023841858,
+            "count": 1,
+            "maxMs": 31.100000023841858
+          },
+          "ffclipFinalize": {
+            "ms": 63.200000047683716,
+            "count": 1,
+            "maxMs": 63.200000047683716
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": null
+          }
+        ]
+      }
+    ],
+    "control-encoder-diagnostic-25": [
+      {
+        "name": "control-encoder-diagnostic-25-0-webav-split-dual",
+        "wallMs": 1044.8999999761581,
+        "stages": {
+          "webavTickDecode": {
+            "ms": 601.9999998807907,
+            "count": 208,
+            "maxMs": 81
+          },
+          "webavSpriteRender": {
+            "ms": 617.200000166893,
+            "count": 208,
+            "maxMs": 81.10000002384186
+          },
+          "videoEncodeCall": {
+            "ms": 0.8000000715255737,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "AudioEncoderFlush": {
+            "ms": 3.600000023841858,
+            "count": 1,
+            "maxMs": 3.600000023841858
+          },
+          "VideoEncoderFlush": {
+            "ms": 250.5,
+            "count": 2,
+            "maxMs": 250.40000009536743
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 100,
+            "outputPackets": 100,
+            "maxQueueSize": 39,
+            "frameFormat": null
+          },
+          {
+            "inputFrames": 100,
+            "outputPackets": 100,
+            "maxQueueSize": 36,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-encoder-diagnostic-25-1-webav-split-single",
+        "wallMs": 911.5,
+        "stages": {
+          "webavTickDecode": {
+            "ms": 544.9999995231628,
+            "count": 208,
+            "maxMs": 79.60000002384186
+          },
+          "webavSpriteRender": {
+            "ms": 564.8999990224838,
+            "count": 208,
+            "maxMs": 79.79999995231628
+          },
+          "videoEncodeCall": {
+            "ms": 1.399999976158142,
+            "count": 200,
+            "maxMs": 0.5
+          },
+          "VideoEncoderFlush": {
+            "ms": 216.19999992847443,
+            "count": 2,
+            "maxMs": 216.19999992847443
+          },
+          "AudioEncoderFlush": {
+            "ms": 3.399999976158142,
+            "count": 1,
+            "maxMs": 3.399999976158142
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 0,
+            "outputPackets": 0,
+            "maxQueueSize": null,
+            "frameFormat": null
+          },
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 51,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-encoder-diagnostic-25-2-webav-split-single",
+        "wallMs": 906.1000000238419,
+        "stages": {
+          "webavTickDecode": {
+            "ms": 559.8999998569489,
+            "count": 208,
+            "maxMs": 78
+          },
+          "webavSpriteRender": {
+            "ms": 581.7000002861023,
+            "count": 208,
+            "maxMs": 78.09999990463257
+          },
+          "videoEncodeCall": {
+            "ms": 0.8000001907348633,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 227.20000004768372,
+            "count": 2,
+            "maxMs": 227
+          },
+          "AudioEncoderFlush": {
+            "ms": 5.100000023841858,
+            "count": 1,
+            "maxMs": 5.100000023841858
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 0,
+            "outputPackets": 0,
+            "maxQueueSize": null,
+            "frameFormat": null
+          },
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 51,
+            "frameFormat": null
+          }
+        ]
+      },
+      {
+        "name": "control-encoder-diagnostic-25-3-webav-split-dual",
+        "wallMs": 955.3000000715256,
+        "stages": {
+          "webavTickDecode": {
+            "ms": 532.5999997854233,
+            "count": 208,
+            "maxMs": 79.5
+          },
+          "webavSpriteRender": {
+            "ms": 549.4000004529953,
+            "count": 208,
+            "maxMs": 79.60000002384186
+          },
+          "videoEncodeCall": {
+            "ms": 1.2000000476837158,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "AudioEncoderFlush": {
+            "ms": 4.899999976158142,
+            "count": 1,
+            "maxMs": 4.899999976158142
+          },
+          "VideoEncoderFlush": {
+            "ms": 243.5,
+            "count": 2,
+            "maxMs": 243.39999997615814
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 100,
+            "outputPackets": 100,
+            "maxQueueSize": 44,
+            "frameFormat": null
+          },
+          {
+            "inputFrames": 100,
+            "outputPackets": 100,
+            "maxQueueSize": 32,
+            "frameFormat": null
+          }
+        ]
+      }
+    ],
+    "control-alpha-diagnostic-25": [
+      {
+        "name": "control-alpha-diagnostic-25-0-ffclip-split-normal",
+        "wallMs": 1247.2000000476837,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 8.50000011920929,
+            "count": 2,
+            "maxMs": 6.700000047683716
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 58.299999833106995,
+            "count": 94,
+            "maxMs": 25.800000071525574
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.3999999761581421,
+            "count": 1,
+            "maxMs": 0.3999999761581421
+          },
+          "ffclipBitmap": {
+            "ms": 29.899999976158142,
+            "count": 200,
+            "maxMs": 0.8999999761581421
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 109.60000002384186,
+            "count": 200,
+            "maxMs": 64.10000002384186
+          },
+          "ffclipGpuUpload": {
+            "ms": 5.600000381469727,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 799.2999997138977,
+            "count": 200,
+            "maxMs": 52.5
+          },
+          "ffclipRender": {
+            "ms": 983.7000005245209,
+            "count": 200,
+            "maxMs": 142.60000002384186
+          },
+          "videoEncodeCall": {
+            "ms": 1.4999998807907104,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 120.2999997138977,
+            "count": 200,
+            "maxMs": 15.600000023841858
+          },
+          "ffclipAudioClose": {
+            "ms": 2,
+            "count": 1,
+            "maxMs": 2
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.299999713897705,
+            "count": 8,
+            "maxMs": 0.30000007152557373
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.300000071525574,
+            "count": 1,
+            "maxMs": 31.300000071525574
+          },
+          "ffclipFinalize": {
+            "ms": 63.39999997615814,
+            "count": 1,
+            "maxMs": 63.39999997615814
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "BGRA"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-1-ffclip-split-normal-opaque",
+        "wallMs": 1151.5,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.5,
+            "count": 2,
+            "maxMs": 3.600000023841858
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 11.5,
+            "count": 94,
+            "maxMs": 1.9000000953674316
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.19999992847442627,
+            "count": 1,
+            "maxMs": 0.19999992847442627
+          },
+          "ffclipBitmap": {
+            "ms": 30.200000762939453,
+            "count": 200,
+            "maxMs": 0.5999999046325684
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 58.00000023841858,
+            "count": 200,
+            "maxMs": 9.600000023841858
+          },
+          "ffclipGpuUpload": {
+            "ms": 6.400000214576721,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 832.299999833107,
+            "count": 200,
+            "maxMs": 29.5
+          },
+          "ffclipRender": {
+            "ms": 999.0000002384186,
+            "count": 200,
+            "maxMs": 119.59999990463257
+          },
+          "videoEncodeCall": {
+            "ms": 2.2999998331069946,
+            "count": 200,
+            "maxMs": 0.30000007152557373
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 63.49999964237213,
+            "count": 200,
+            "maxMs": 15.400000095367432
+          },
+          "ffclipAudioClose": {
+            "ms": 2.100000023841858,
+            "count": 1,
+            "maxMs": 2.100000023841858
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.2000001668930054,
+            "count": 8,
+            "maxMs": 0.2999999523162842
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.299999952316284,
+            "count": 1,
+            "maxMs": 31.299999952316284
+          },
+          "ffclipFinalize": {
+            "ms": 59.89999997615814,
+            "count": 1,
+            "maxMs": 59.89999997615814
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "BGRX"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-2-ffclip-split-canvas2d",
+        "wallMs": 1100.6000000238419,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 6.300000071525574,
+            "count": 2,
+            "maxMs": 4
+          },
+          "ffclipReaderOpen": {
+            "ms": 8.399999976158142,
+            "count": 1,
+            "maxMs": 8.399999976158142
+          },
+          "ffclipBitmap": {
+            "ms": 30.299999952316284,
+            "count": 200,
+            "maxMs": 0.7000000476837158
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 57.300000071525574,
+            "count": 200,
+            "maxMs": 13.100000023841858
+          },
+          "ffclipRender": {
+            "ms": 84.30000007152557,
+            "count": 200,
+            "maxMs": 24.300000071525574
+          },
+          "videoEncodeCall": {
+            "ms": 0.3999999761581421,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 919.599999666214,
+            "count": 200,
+            "maxMs": 32.800000071525574
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 10.799999356269836,
+            "count": 94,
+            "maxMs": 1.600000023841858
+          },
+          "ffclipAudioClose": {
+            "ms": 2.5,
+            "count": 1,
+            "maxMs": 2.5
+          },
+          "ffclipSinkWrite": {
+            "ms": 1,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.100000023841858,
+            "count": 1,
+            "maxMs": 31.100000023841858
+          },
+          "ffclipFinalize": {
+            "ms": 62.5,
+            "count": 1,
+            "maxMs": 62.5
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "RGBA"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-3-ffclip-split-canvas2d-opaque",
+        "wallMs": 1087.5,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.399999976158142,
+            "count": 2,
+            "maxMs": 3.1999999284744263
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.5,
+            "count": 1,
+            "maxMs": 7.5
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 32.800000071525574,
+            "count": 94,
+            "maxMs": 16.59999990463257
+          },
+          "ffclipBitmap": {
+            "ms": 28.100001335144043,
+            "count": 200,
+            "maxMs": 0.5
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 75.20000088214874,
+            "count": 200,
+            "maxMs": 34.700000047683716
+          },
+          "ffclipRender": {
+            "ms": 100.10000002384186,
+            "count": 200,
+            "maxMs": 44.89999997615814
+          },
+          "videoEncodeCall": {
+            "ms": 0.4999997615814209,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 898.3000000715256,
+            "count": 200,
+            "maxMs": 24.200000047683716
+          },
+          "ffclipAudioClose": {
+            "ms": 2.200000047683716,
+            "count": 1,
+            "maxMs": 2.200000047683716
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.4000000953674316,
+            "count": 8,
+            "maxMs": 0.30000007152557373
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.200000047683716,
+            "count": 1,
+            "maxMs": 31.200000047683716
+          },
+          "ffclipFinalize": {
+            "ms": 59.299999952316284,
+            "count": 1,
+            "maxMs": 59.299999952316284
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "RGBX"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-4-ffclip-split-canvas2d-opaque",
+        "wallMs": 1080.3000000715256,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 7.6000001430511475,
+            "count": 2,
+            "maxMs": 4.700000047683716
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.100000023841858,
+            "count": 1,
+            "maxMs": 7.100000023841858
+          },
+          "ffclipBitmap": {
+            "ms": 34.30000042915344,
+            "count": 200,
+            "maxMs": 2.100000023841858
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 57.30000030994415,
+            "count": 200,
+            "maxMs": 9.5
+          },
+          "ffclipRender": {
+            "ms": 84.60000109672546,
+            "count": 200,
+            "maxMs": 19.299999952316284
+          },
+          "videoEncodeCall": {
+            "ms": 0.7999999523162842,
+            "count": 200,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 907.7999988794327,
+            "count": 200,
+            "maxMs": 32.699999928474426
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 13.199999809265137,
+            "count": 94,
+            "maxMs": 2
+          },
+          "ffclipAudioClose": {
+            "ms": 5,
+            "count": 1,
+            "maxMs": 5
+          },
+          "ffclipSinkWrite": {
+            "ms": 0.7999998331069946,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.200000047683716,
+            "count": 1,
+            "maxMs": 31.200000047683716
+          },
+          "ffclipFinalize": {
+            "ms": 60.60000002384186,
+            "count": 1,
+            "maxMs": 60.60000002384186
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "RGBX"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-5-ffclip-split-canvas2d",
+        "wallMs": 1093,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 5.5,
+            "count": 2,
+            "maxMs": 3.3000000715255737
+          },
+          "ffclipReaderOpen": {
+            "ms": 7.100000023841858,
+            "count": 1,
+            "maxMs": 7.100000023841858
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 32.19999969005585,
+            "count": 94,
+            "maxMs": 16.600000023841858
+          },
+          "ffclipBitmap": {
+            "ms": 28.09999907016754,
+            "count": 200,
+            "maxMs": 0.6000000238418579
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 72.59999942779541,
+            "count": 200,
+            "maxMs": 34.60000002384186
+          },
+          "ffclipRender": {
+            "ms": 96.39999997615814,
+            "count": 200,
+            "maxMs": 44.199999928474426
+          },
+          "videoEncodeCall": {
+            "ms": 0.6000001430511475,
+            "count": 200,
+            "maxMs": 0.10000002384185791
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 902.3000000715256,
+            "count": 200,
+            "maxMs": 24.700000047683716
+          },
+          "ffclipAudioClose": {
+            "ms": 2.299999952316284,
+            "count": 1,
+            "maxMs": 2.299999952316284
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.1999999284744263,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.200000047683716,
+            "count": 1,
+            "maxMs": 31.200000047683716
+          },
+          "ffclipFinalize": {
+            "ms": 63.60000002384186,
+            "count": 1,
+            "maxMs": 63.60000002384186
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "RGBA"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-6-ffclip-split-normal-opaque",
+        "wallMs": 1150.3999999761581,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 6,
+            "count": 2,
+            "maxMs": 3.100000023841858
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.2999999523162842,
+            "count": 1,
+            "maxMs": 0.2999999523162842
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 13.199999809265137,
+            "count": 94,
+            "maxMs": 3.100000023841858
+          },
+          "ffclipBitmap": {
+            "ms": 29.90000033378601,
+            "count": 200,
+            "maxMs": 0.7999999523162842
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 80.80000019073486,
+            "count": 200,
+            "maxMs": 34.10000002384186
+          },
+          "ffclipGpuUpload": {
+            "ms": 5.300000071525574,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 712.7999986410141,
+            "count": 200,
+            "maxMs": 32.699999928474426
+          },
+          "ffclipRender": {
+            "ms": 837.7999987602234,
+            "count": 200,
+            "maxMs": 61.699999928474426
+          },
+          "videoEncodeCall": {
+            "ms": 1.3000001907348633,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 220.10000133514404,
+            "count": 200,
+            "maxMs": 15.600000023841858
+          },
+          "ffclipAudioClose": {
+            "ms": 2.899999976158142,
+            "count": 1,
+            "maxMs": 2.899999976158142
+          },
+          "ffclipSinkWrite": {
+            "ms": 0.9999998807907104,
+            "count": 8,
+            "maxMs": 0.20000004768371582
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.199999928474426,
+            "count": 1,
+            "maxMs": 31.199999928474426
+          },
+          "ffclipFinalize": {
+            "ms": 63.59999990463257,
+            "count": 1,
+            "maxMs": 63.59999990463257
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "BGRX"
+          }
+        ]
+      },
+      {
+        "name": "control-alpha-diagnostic-25-7-ffclip-split-normal",
+        "wallMs": 1133,
+        "stages": {
+          "AudioEncoderFlush": {
+            "ms": 4.899999976158142,
+            "count": 2,
+            "maxMs": 3.100000023841858
+          },
+          "ffclipReaderOpen": {
+            "ms": 0.30000007152557373,
+            "count": 1,
+            "maxMs": 0.30000007152557373
+          },
+          "ffclipAudioEncodeAndWrite": {
+            "ms": 11.999999761581421,
+            "count": 94,
+            "maxMs": 2.799999952316284
+          },
+          "ffclipBitmap": {
+            "ms": 36.09999978542328,
+            "count": 200,
+            "maxMs": 1.0999999046325684
+          },
+          "ffclipDecodeAndBitmap": {
+            "ms": 89.90000033378601,
+            "count": 200,
+            "maxMs": 32.699999928474426
+          },
+          "ffclipGpuUpload": {
+            "ms": 4.900000333786011,
+            "count": 200,
+            "maxMs": 0.20000004768371582
+          },
+          "ffclipGpuSubmitAndWait": {
+            "ms": 786.4999994039536,
+            "count": 200,
+            "maxMs": 30
+          },
+          "ffclipRender": {
+            "ms": 921.6000002622604,
+            "count": 200,
+            "maxMs": 57.299999952316284
+          },
+          "videoEncodeCall": {
+            "ms": 2.2999998331069946,
+            "count": 200,
+            "maxMs": 0.30000007152557373
+          },
+          "ffclipEncoderBackpressure": {
+            "ms": 119.5999995470047,
+            "count": 200,
+            "maxMs": 15.200000047683716
+          },
+          "ffclipAudioClose": {
+            "ms": 2.200000047683716,
+            "count": 1,
+            "maxMs": 2.200000047683716
+          },
+          "ffclipSinkWrite": {
+            "ms": 1.2999999523162842,
+            "count": 8,
+            "maxMs": 0.30000007152557373
+          },
+          "VideoEncoderFlush": {
+            "ms": 31.200000047683716,
+            "count": 1,
+            "maxMs": 31.200000047683716
+          },
+          "ffclipFinalize": {
+            "ms": 63.200000047683716,
+            "count": 1,
+            "maxMs": 63.200000047683716
+          }
+        },
+        "videoEncoders": [
+          {
+            "inputFrames": 200,
+            "outputPackets": 200,
+            "maxQueueSize": 4,
+            "frameFormat": "BGRA"
+          }
+        ]
+      }
+    ]
+  },
+  "original30fpsCaveat": {
+    "includedInHeadlineComparison": false,
+    "reason": "Pixel matching found WebAV output delayed by 3 source frames on 237 of 240 frames, with initial held source frame. This particular B-frame/edit-list file is not a frame-aligned quality comparison. See pilot-30-2-webav-whole-mapping.json."
+  },
+  "sourceSha256": {
+    "packages/render/export.ts": "27afa5f8fb29399428e7589f4453f36204a5e7e3a388064d630196978435f6ef",
+    "packages/render/renderer.ts": "1abbe17669a453673d75830492fd060daa2bd6a757383aeae64c34a991bab198",
+    "packages/render/gpu.mjs": "ae7e34d0e1252b65e9844eaad2e23ddb12bc9967a900d3e91052600453d698ad",
+    "packages/render/audio-encoder.ts": "ef614a4170b3b6869bc5ef5f04679667cfdf46c2cfb23c2370bdf00c2fd61d86",
+    "packages/media/browser.ts": "64f85ab2baedd89dc8972467250b29e7eead6306ea514008c4f931fb35498b26"
+  },
+  "artifacts": {
+    "runner": ".local/qa/webav-compare/run.mjs",
+    "webavParameterAdapter": ".local/qa/webav-compare/build-webav.mjs",
+    "workerInstrumentation": ".local/qa/webav-compare/worker.ts",
+    "mainRawReport": ".local/qa/webav-compare/control-25.json",
+    "validation": ".local/qa/webav-compare/validation.json",
+    "validator": ".local/qa/webav-compare/validate.py"
+  },
+  "limits": [
+    "Single M4 Pro and Chrome 157; eight-second simple timeline",
+    "No complex text/effects/4K or long-form claim",
+    "Diagnostic variants are local test adapters, not production changes",
+    "GPU wall-time includes queue and synchronization waits, not GPU hardware execution time alone",
+    "No inference that simply raising queue depth or using two encoders speeds up this workload"
+  ]
+}

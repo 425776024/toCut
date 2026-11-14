@@ -20,7 +20,7 @@ const output = await build({
 const { MediaEngine } = await import('data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64'));
 
 function setup(t, { pts = [0, .04, .1, .25, .6], durations = [], duration = 1, origin = 10, width = 1920, height = 1080, gate, failAt } = {}) {
-  const state = { starts: [], samples: [], bitmaps: [], releases: 0 };
+  const state = { starts: [], samples: [], bitmaps: [], canvases: [], releases: 0 };
   const track = {
     async *samples(target) {
       state.starts.push(target);
@@ -41,8 +41,8 @@ function setup(t, { pts = [0, .04, .1, .25, .6], durations = [], duration = 1, o
     }
   };
   class Canvas {
-    constructor(w, h) { this.width = w; this.height = h; }
-    getContext() { return { canvas: this }; }
+    constructor(w, h) { this.width = w; this.height = h; state.canvases.push(this); }
+    getContext() { return { canvas: this, clearRect() { delete this.canvas.id; } }; }
     transferToImageBitmap() {
       const bitmap = { width: this.width, height: this.height, id: this.id, closed: 0,
         close() { assert.equal(++this.closed, 1, 'bitmap closes exactly once'); } };
@@ -92,6 +92,7 @@ test('reader history uses real VFR PTS boundaries and preserves the physical for
   assert.equal((await frame(r, .65)).id, .6, 'history hits must not retarget the physical cursor behind its real position');
   assert.equal(state.starts.length, 1);
   assert.equal(state.bitmaps.length, 4);
+  assert.equal(state.canvases.length, 1, 'sequential frames reuse one conversion surface');
   assert.ok(state.bitmaps.every((bitmap) => bitmap.width === 960 && bitmap.height === 540));
 });
 
@@ -111,6 +112,7 @@ test('readers share immutable bitmap history within the existing engine budget a
   assert.equal(different.height, 180);
   different.close();
   assert.equal(state.starts.length, 2);
+  assert.equal(state.canvases.length, 1, 'different output extents resize the shared scratch surface');
 });
 
 test('budget eviction releases history independently of held leases and a missing interval decodes again', async (t) => {

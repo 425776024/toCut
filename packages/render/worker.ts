@@ -104,7 +104,8 @@ scope.onmessage = async (event) => {
         {
           preferredEncoding: data.preferredEncoding,
           htmlPrefetch: data.htmlPrefetch,
-          textWorkers: data.textWorkers
+          textWorkers: data.textWorkers,
+          videoFastPath: data.videoFastPath
         }
       );
       scope.postMessage({ type: 'complete', result });

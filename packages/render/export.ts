@@ -16,6 +16,7 @@ import { sharedMediaEngine } from '../media/browser';
 import { SceneRenderer } from './renderer';
 import { frameTime } from './plan.mjs';
 import { selectEncoding, videoLatencyMode } from './capabilities.mjs';
+import { canUseCanvasExport, yieldToBrowser } from './export-plan';
 import {
   calibrateAacEncoder,
   GaplessAacSource,
@@ -30,6 +31,8 @@ export interface ExportOptions {
   htmlPrefetch?: boolean;
   /** Disable only for a same-pixel sequential native-text comparison. */
   textWorkers?: boolean;
+  /** Disable only for an exact-pixel comparison with the general compositor. */
+  videoFastPath?: boolean;
 }
 export interface ExportCallbacks {
   configure(value: { encoding: EncodingMode; hasAudio: boolean }): Promise<void>;
@@ -65,25 +68,26 @@ export async function encodingProfile(
   const bitrate = Math.round(
     Math.max(2e6, Math.min(60e6, project.canvas.width * project.canvas.height * fps * 0.14))
   );
-  let videoCodec: VideoCodec | undefined;
-  for (const codec of videoCandidates)
-    if (
-      await canEncodeVideo(codec, {
-        ...project.canvas,
-        frameRate: fps,
-        quality: new Quality({ bitrate })
-      })
-    ) {
-      videoCodec = codec;
-      break;
-    }
-  const audioSupported =
+  const [videoCodec, audioSupported] = await Promise.all([
+    (async () => {
+      for (const codec of videoCandidates)
+        if (
+          await canEncodeVideo(codec, {
+            ...project.canvas,
+            frameRate: fps,
+            quality: new Quality({ bitrate })
+          })
+        )
+          return codec;
+      return undefined;
+    })(),
     !hasAudio ||
-    (await canEncodeAudio(audioCodec, {
-      sampleRate: 48000,
-      numberOfChannels: 2,
-      quality: new Quality({ bitrate: 192000 })
-    }));
+      canEncodeAudio(audioCodec, {
+        sampleRate: 48000,
+        numberOfChannels: 2,
+        quality: new Quality({ bitrate: 192000 })
+      })
+  ]);
   const encoding = selectEncoding({
     format,
     localEncoder,
@@ -104,22 +108,9 @@ export async function exportProject(
   localEncoder = false,
   options: ExportOptions = {}
 ) {
-  const profile = await encodingProfile(project, format, localEncoder, options.preferredEncoding);
-  let aacDelay = 0;
-  if (profile.encoding === 'browser' && profile.hasAudio && format === 'mp4') {
-    try {
-      aacDelay = (await calibrateAacEncoder()).delay;
-    } catch (error) {
-      if (localEncoder && (!options.preferredEncoding || options.preferredEncoding === 'auto'))
-        profile.encoding = 'video-with-pcm';
-      else
-        throw new Error(
-          `当前浏览器无法校准 AAC 音频同步，请选择 WebM${localEncoder ? '或本地编码器' : ''}。${error instanceof Error ? error.message : error}`
-        );
-    }
-  }
   const length = duration(project) / 120000,
-    total = Math.ceil(length * profile.fps);
+    fps = project.frameRate.numerator / project.frameRate.denominator,
+    total = Math.ceil(length * fps);
   if (!total) throw new Error('时间轴为空');
   const controller = new AbortController(),
     signal = controller.signal;
@@ -131,13 +122,43 @@ export async function exportProject(
   };
   const canvas = new OffscreenCanvas(project.canvas.width, project.canvas.height);
   const renderer = new SceneRenderer(canvas, (id) => urls[id], {
-    textWorkers: options.textWorkers !== false
+    textWorkers: options.textWorkers !== false,
+    force2D: options.videoFastPath !== false && canUseCanvasExport(project)
   });
   let size = 0,
     audioFrames = 0,
     encodedFrames = 0,
     output: Output | undefined;
+  const renderFrame = (index: number) =>
+    renderer.render(
+      project,
+      frameTime(index, project.frameRate),
+      canvas.width,
+      canvas.height,
+      signal,
+      { htmlPrefetch: options.htmlPrefetch !== false, prefetch: true }
+    );
+  let firstFrame: ReturnType<typeof renderFrame> | undefined;
   try {
+    check();
+    // Decode/prepare the first picture while probing codecs and calibrating AAC.
+    // Attach a handler immediately; cleanup joins this work before disposing its resources.
+    firstFrame = renderFrame(0);
+    void firstFrame.catch(() => {});
+    const profile = await encodingProfile(project, format, localEncoder, options.preferredEncoding);
+    let aacDelay = 0;
+    if (profile.encoding === 'browser' && profile.hasAudio && format === 'mp4') {
+      try {
+        aacDelay = (await calibrateAacEncoder()).delay;
+      } catch (error) {
+        if (localEncoder && (!options.preferredEncoding || options.preferredEncoding === 'auto'))
+          profile.encoding = 'video-with-pcm';
+        else
+          throw new Error(
+            `当前浏览器无法校准 AAC 音频同步，请选择 WebM${localEncoder ? '或本地编码器' : ''}。${error instanceof Error ? error.message : error}`
+          );
+      }
+    }
     check();
     await callbacks.configure({ encoding: profile.encoding, hasAudio: profile.hasAudio });
     let video: CanvasSource | undefined, audio: TimedAudioPacketSource | undefined;
@@ -178,30 +199,38 @@ export async function exportProject(
       await output.start();
     }
     const videos = async () => {
+      let prepared = firstFrame;
       try {
         for (let index = 0; index < total; index++) {
           check();
-          await renderer.render(
-            project,
-            frameTime(index, project.frameRate),
-            canvas.width,
-            canvas.height,
-            signal,
-            { htmlPrefetch: options.htmlPrefetch !== false, prefetch: true }
-          );
+          await prepared;
           check();
-          if (video)
-            await video.add(
+          if (video) {
+            // CanvasSource.add snapshots the canvas synchronously. Prepare at most
+            // one next picture while its immutable snapshot waits for the encoder.
+            // The next add still waits for backpressure; renders never overlap.
+            const encoded = video.add(
               index / profile.fps,
               Math.min(1 / profile.fps, length - index / profile.fps)
             );
-          else await callbacks.frame(index, await renderer.readPixels());
+            prepared = index + 1 < total ? renderFrame(index + 1) : undefined;
+            void prepared?.catch(() => {});
+            await encoded;
+          } else {
+            await callbacks.frame(index, await renderer.readPixels());
+            prepared = index + 1 < total ? renderFrame(index + 1) : undefined;
+            void prepared?.catch(() => {});
+          }
           if (index % 5 === 0 || index === total - 1)
             callbacks.progress({ completed: index + 1, total, phase: 'rendering' });
           // Let cancellation/messages run even for very small all-image scenes.
-          if (index % 10 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+          if (index % 10 === 0) await yieldToBrowser();
         }
+      } catch (error) {
+        controller.abort();
+        throw error;
       } finally {
+        await prepared?.catch(() => {});
         video?.close();
       }
     };
@@ -273,6 +302,7 @@ export async function exportProject(
     throw error;
   } finally {
     externalSignal.removeEventListener('abort', cancel);
+    await firstFrame?.catch(() => {});
     renderer.dispose();
   }
 }
